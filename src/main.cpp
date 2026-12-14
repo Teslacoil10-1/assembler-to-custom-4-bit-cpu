@@ -1,9 +1,7 @@
 #include <charconv>
-#include <cstdlib>
 #include <expected>
 #include <format>
 #include <fstream>
-#include <iostream>
 #include <print>
 #include <span>
 #include <sstream>
@@ -12,7 +10,7 @@
 #include <utility>
 #include <vector>
 
-#define OUT "out.hex"
+constexpr std::string_view Out = "out.hex";
 
 bool is_int(std::string_view s) {
   int val{};
@@ -40,7 +38,7 @@ struct Token {
 
 class Lexer {
 public:
-  Lexer(std::string_view filename) { filename_ = filename; }
+  explicit Lexer(std::string filename) : filename_{std::move(filename)} {}
 
   const auto &get_tokens() const { return this->tokens_; }
 
@@ -53,11 +51,10 @@ public:
 
   [[nodiscard("Son why are we not handling the error")]] std::expected<
       void, std::string>
-  Lex() noexcept {
+  Lex() {
     using std::ifstream;
-    using std::println;
     using std::string;
-    ifstream source{string{filename_}};
+    ifstream source{filename_};
 
     if (!source.is_open()) {
       return std::unexpected("Failed to open file");
@@ -141,7 +138,7 @@ public:
 
 private:
   std::vector<Token> tokens_;
-  std::string_view filename_;
+  std::string filename_;
 
   constexpr std::string_view ttToStr(TokenType tt) const {
     switch (tt) {
@@ -160,25 +157,22 @@ private:
   }
 };
 
-class HexParser {
+class HexEmitter {
 public:
-  HexParser(const std::span<const Token> tokens, const std::string_view out)
-      : tokens_{tokens}, out_{out} {}
+  HexEmitter(const std::span<const Token> tokens, std::string out)
+      : tokens_{tokens}, out_{move(out)} {}
 
   [[nodiscard("Son why are we not handling the error")]] std::expected<
       void, std::string>
-  parse() noexcept {
-    using std::exit;
-    using std::println;
+  emit() const {
     if (tokens_.size() > 16) {
       return std::unexpected(std::format(
           "Error too many tokens MAX: 16 CURRENT: {}", tokens_.size()));
     }
 
-    std::ofstream outfile{std::string{out_}};
+    std::ofstream outfile{out_};
 
     if (!outfile) {
-
       return std::unexpected("Error Failed to create new file");
     }
 
@@ -195,7 +189,7 @@ public:
 
         if (val < 0 || val >= 16) {
           return std::unexpected(std::format(
-              "Number out of bounds 1 bit base 16 range: {}", t.Value));
+              "Number out of bounds 4 bit base 16 range: {}", t.Value));
         }
 
         hexCode[2] = '1';
@@ -208,7 +202,7 @@ public:
         if (val < 0 || val >= 16) {
 
           return std::unexpected(std::format(
-              "Number out of bounds 1 bit base 16 range: {}", t.Value));
+              "Number out of bounds 4 bit base 16 range: {}", t.Value));
         }
 
         hexCode[2] = '2';
@@ -221,7 +215,7 @@ public:
 
         if (val < 0 || val >= 16) {
           return std::unexpected(std::format(
-              "Number out of bounds 1 bit base 16 range: {}", t.Value));
+              "Number out of bounds 4 bit base 16 range: {}", t.Value));
         }
 
         hexCode[2] = '3';
@@ -246,14 +240,14 @@ public:
 
 private:
   std::span<const Token> tokens_;
-  std::string_view out_;
+  std::string out_;
 };
 
 int main(int argc, char **argv) {
 
   if (argc != 2) {
     std::println(stderr, "Invalid arguaments usage: ./assembler <filename>");
-    exit(ExitTypes::Error);
+    return ExitTypes::Error;
   }
 
   std::string filename{argv[1]};
@@ -262,22 +256,22 @@ int main(int argc, char **argv) {
   // for (auto i{0uz}; i < 20'000; i++) {
   //  Lexer l{filename};
   //  l.Lex();
-  //  HexParser h{l.get_tokens(), "out.bin"};
+  //  HexEmitter h{l.get_tokens(), "out.bin"};
   //  h.parse();
   //}
 
+
   Lexer l{filename};
-  std::ignore = l.Lex().or_else(
-      [](const std::string &err) -> std::expected<void, std::string> {
-        std::println(stderr, "{}", err);
-        exit(ExitTypes::Error);
-      });
-  HexParser h{l.get_tokens(), OUT};
-  std::ignore = h.parse().or_else(
-      [](const std::string &err) -> std::expected<void, std::string> {
-        std::println(stderr, "{}", err);
-        exit(ExitTypes::Error);
-      });
+if (auto res = l.Lex(); !res) {
+    std::println(stderr, "{}", res.error());
+    return ExitTypes::Error;
+}
+
+HexEmitter h{l.get_tokens(),std::string{Out}};
+if (auto res = h.emit(); !res) {
+    std::println(stderr, "{}", res.error());
+    return ExitTypes::Error;
+}
 
   return ExitTypes::Success;
 }
