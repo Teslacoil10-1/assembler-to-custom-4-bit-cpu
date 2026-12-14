@@ -1,4 +1,6 @@
 #include <charconv>
+#include <cstdlib>
+#include <expected>
 #include <format>
 #include <fstream>
 #include <iostream>
@@ -47,15 +49,16 @@ public:
     }
   }
 
-  void Lex() {
+  [[nodiscard("Son why are we not handling the error")]] std::expected<
+      void, std::string>
+  Lex() noexcept {
     using std::ifstream;
     using std::println;
     using std::string;
     ifstream source{string{filename_}};
 
     if (!source.is_open()) {
-      println(stderr, "Failed to open file {}", string(filename_));
-      exit(ExitTypes::Error);
+      return std::unexpected("Failed to open file");
     }
 
     std::string line;
@@ -76,17 +79,15 @@ public:
 
         if (parts[i] == "ADD") {
           if (i + 1 >= parts.size()) {
-            println(stderr, "Syntax Error: line {} ADD expects operand",
-                    lineNo);
-            exit(ExitTypes::Error);
+            return std::unexpected(std::format(
+                "Syntax Error: line {} ADD expects operand", lineNo));
           }
 
           const auto &operand = parts[i + 1];
           if (!is_int(operand)) {
-            println(stderr,
-                    "Syntax Error: line {} Invalid Operand for ADD instruction",
-                    lineNo);
-            exit(ExitTypes::Error);
+
+            return std::unexpected(std::format(
+                "Syntax Error: line {} invalid ADD operand", lineNo));
           }
 
           tokens_.emplace_back(Token{TokenType::Add, operand});
@@ -95,35 +96,29 @@ public:
 
         else if (parts[i] == "SUB") {
           if (i + 1 >= parts.size()) {
-            println(stderr, "Syntax Error: line {} SUB expects operand",
-                    lineNo);
-            exit(ExitTypes::Error);
+            return std::unexpected(std::format(
+                "Syntax Error: line {} SUB expects operand", lineNo));
           }
 
           const auto &operand = parts[i + 1];
           if (!is_int(operand)) {
-            println(stderr,
-                    "Syntax Error: line {} Invalid Operand for SUB instruction",
-                    lineNo);
-            exit(ExitTypes::Error);
+            return std::unexpected(std::format(
+                "Syntax Error: line {} invalid SUB operand", lineNo));
           }
 
           tokens_.emplace_back(Token{TokenType::Sub, operand});
           ++i;
         } else if (parts[i] == "LOAD") {
           if (i + 1 >= parts.size()) {
-            println(stderr, "Syntax Error: line {} LOAD expects operand",
-                    lineNo);
-            exit(ExitTypes::Error);
+
+            return std::unexpected(std::format(
+                "Syntax Error: line {} LOAD expects operand", lineNo));
           }
 
           const auto &operand = parts[i + 1];
           if (!is_int(operand)) {
-            println(
-                stderr,
-                "Syntax Error: line {} Invalid Operand for LOAD instruction",
-                lineNo);
-            exit(ExitTypes::Error);
+            return std::unexpected(std::format(
+                "Syntax Error: line {} invalid LOAD operand", lineNo));
           }
 
           tokens_.emplace_back(Token{TokenType::Load, operand});
@@ -133,12 +128,13 @@ public:
         } else if (parts[i] == "OUT") {
           tokens_.emplace_back(Token{TokenType::Out});
         } else {
-          println(stderr, "Syntax Error: line {} invalid token: {}", lineNo,
-                  parts[i]);
-          exit(ExitTypes::Error);
+          return std::unexpected(
+              std::format("Syntax Error: line {} unexpected token: {}...",
+                          lineNo, parts[i]));
         }
       }
     }
+    return {};
   }
 
 private:
@@ -257,15 +253,20 @@ int main(int argc, char **argv) {
 
   std::string filename{argv[1]};
 
-  for (auto i{0uz}; i < 20'000; i++) {
-    Lexer l{filename};
-    l.Lex();
-    HexParser h{l.get_tokens(), "out.bin"};
-    h.parse();
-  }
+  // for profliling
+  // for (auto i{0uz}; i < 20'000; i++) {
+  //  Lexer l{filename};
+  //  l.Lex();
+  //  HexParser h{l.get_tokens(), "out.bin"};
+  //  h.parse();
+  //}
 
   Lexer l{filename};
-  l.Lex();
+  l.Lex().or_else(
+      [](const std::string &err) -> std::expected<void, std::string> {
+        std::println(stderr, "{}", err);
+        exit(ExitTypes::Error);
+      });
   HexParser h{l.get_tokens(), "out.bin"};
   h.parse();
 
