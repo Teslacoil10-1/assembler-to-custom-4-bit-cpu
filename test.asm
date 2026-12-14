@@ -1,5 +1,6 @@
 LOAD 12
 SUB 1
 OUT
+SUB 1
 HALT
 

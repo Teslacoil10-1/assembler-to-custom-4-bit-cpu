@@ -163,20 +163,21 @@ public:
   HexParser(const std::span<const Token> tokens, const std::string_view out)
       : tokens_{tokens}, out_{out} {}
 
-  void parse() {
+  [[nodiscard("Son why are we not handling the error")]] std::expected<
+      void, std::string>
+  parse() noexcept {
     using std::exit;
     using std::println;
     if (tokens_.size() > 16) {
-      println(stderr, "Error to many tokens MAX: 16 CURRENT: {}",
-              tokens_.size());
-      exit(ExitTypes::Error);
+      return std::unexpected(std::format(
+          "Error too many tokens MAX: 16 CURRENT: {}", tokens_.size()));
     }
 
     std::ofstream outfile{std::string{out_}};
 
     if (!outfile) {
-      println(stderr, "Failed to create new file");
-      exit(ExitTypes::Error);
+
+      return std::unexpected("Error Failed to create new file");
     }
 
     char base[] = "0000";
@@ -191,8 +192,8 @@ public:
         const int val = to_int(t.Value);
 
         if (val < 0 || val >= 16) {
-          println(stderr, "Numbers out of bounds: {}", t.Value);
-          exit(ExitTypes::Error);
+          return std::unexpected(std::format(
+              "Number out of bounds 1 bit base 16 range: {}", t.Value));
         }
 
         hexCode[2] = '1';
@@ -203,8 +204,9 @@ public:
         const int val = to_int(t.Value);
 
         if (val < 0 || val >= 16) {
-          println(stderr, "Numbers out of bounds: {}", t.Value);
-          exit(ExitTypes::Error);
+
+          return std::unexpected(std::format(
+              "Number out of bounds 1 bit base 16 range: {}", t.Value));
         }
 
         hexCode[2] = '2';
@@ -216,8 +218,8 @@ public:
         const int val = to_int(t.Value);
 
         if (val < 0 || val >= 16) {
-          println(stderr, "Numbers out of bounds: {}", t.Value);
-          exit(ExitTypes::Error);
+          return std::unexpected(std::format(
+              "Number out of bounds 1 bit base 16 range: {}", t.Value));
         }
 
         hexCode[2] = '3';
@@ -237,6 +239,7 @@ public:
     }
 
     outfile.close();
+    return {};
   }
 
 private:
@@ -262,13 +265,17 @@ int main(int argc, char **argv) {
   //}
 
   Lexer l{filename};
-  l.Lex().or_else(
+  std::ignore = l.Lex().or_else(
       [](const std::string &err) -> std::expected<void, std::string> {
         std::println(stderr, "{}", err);
         exit(ExitTypes::Error);
       });
   HexParser h{l.get_tokens(), "out.bin"};
-  h.parse();
+  std::ignore = h.parse().or_else(
+      [](const std::string &err) -> std::expected<void, std::string> {
+        std::println(stderr, "{}", err);
+        exit(ExitTypes::Error);
+      });
 
   return ExitTypes::Success;
 }
