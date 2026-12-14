@@ -12,6 +12,8 @@
 #include <utility>
 #include <vector>
 
+#define OUT "out.hex"
+
 bool is_int(std::string_view s) {
   int val{};
   const char *end = s.data() + s.size();
@@ -243,8 +245,8 @@ public:
   }
 
 private:
-  std::string_view out_;
   std::span<const Token> tokens_;
+  std::string_view out_;
 };
 
 int main(int argc, char **argv) {
@@ -270,7 +272,7 @@ int main(int argc, char **argv) {
         std::println(stderr, "{}", err);
         exit(ExitTypes::Error);
       });
-  HexParser h{l.get_tokens(), "out.bin"};
+  HexParser h{l.get_tokens(), OUT};
   std::ignore = h.parse().or_else(
       [](const std::string &err) -> std::expected<void, std::string> {
         std::println(stderr, "{}", err);
